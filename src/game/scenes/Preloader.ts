@@ -1,46 +1,65 @@
 import { Scene } from 'phaser';
+import { STAGES } from '../engine/StorageManager';
+import { SoundManager } from '../engine/SoundManager';
 
-export class Preloader extends Scene
-{
-    constructor ()
-    {
+export class Preloader extends Scene {
+    constructor() {
         super('Preloader');
     }
 
-    init ()
-    {
-        //  We loaded this image in our Boot Scene, so we can display it here
-        this.add.image(512, 384, 'background');
+    init() {
+        const width = this.scale.width;
+        const height = this.scale.height;
 
-        //  A simple progress bar. This is the outline of the bar.
-        this.add.rectangle(512, 384, 468, 32).setStrokeStyle(1, 0xffffff);
+        // Background
+        this.add.rectangle(width / 2, height / 2, width, height, 0x040817);
 
-        //  This is the progress bar itself. It will increase in size from the left based on the % of progress.
-        const bar = this.add.rectangle(512-230, 384, 4, 28, 0xffffff);
+        // Logo image
+        if (this.textures.exists('logo')) {
+            const logo = this.add.image(width / 2, height / 2 - 80, 'logo');
+            logo.setScale(0.8);
+        }
 
-        //  Use the 'progress' event emitted by the LoaderPlugin to update the loading bar
+        // Loading title
+        const titleText = this.add.text(width / 2, height / 2 + 20, 'INITIALIZING PHASERX PROTOCOL...', {
+            fontFamily: 'Courier, monospace',
+            fontSize: '18px',
+            color: '#00f3ff',
+            fontStyle: 'bold'
+        }).setOrigin(0.5);
+
+        // Progress bar background outline
+        const barWidth = Math.min(460, width - 80);
+        const barHeight = 24;
+        const barX = (width - barWidth) / 2;
+        const barY = height / 2 + 70;
+
+        const outline = this.add.graphics();
+        outline.lineStyle(2, 0x00f3ff, 1);
+        outline.strokeRect(barX, barY, barWidth, barHeight);
+
+        // Progress bar fill
+        const fillBar = this.add.rectangle(barX + 2, barY + 2, 0, barHeight - 4, 0x00f3ff).setOrigin(0, 0);
+
+        // Update progress bar
         this.load.on('progress', (progress: number) => {
-
-            //  Update the progress bar (our bar is 464px wide, so 100% = 464px)
-            bar.width = 4 + (460 * progress);
-
+            fillBar.width = (barWidth - 4) * progress;
+            titleText.setText(`LOADING VECTOR ASSETS: ${Math.floor(progress * 100)}%`);
         });
     }
 
-    preload ()
-    {
-        //  Load the assets for the game - Replace with your own assets
-        this.load.setPath('assets');
+    preload() {
+        // Preload Stage soundtracks using clear relative asset paths
+        STAGES.forEach(stage => {
+            this.load.audio(stage.trackKey, 'assets/' + stage.trackFile);
+        });
 
-        this.load.image('logo', 'logo.png');
+        // Preload Boom acceleration SFX from fx folder
+        this.load.audio('boom_sfx', 'assets/fx/freesound_community-boom-36120.mp3');
     }
 
-    create ()
-    {
-        //  When all the assets have loaded, it's often worth creating global objects here that the rest of the game can use.
-        //  For example, you can define global animations here, so we can use them in other scenes.
-
-        //  Move to the MainMenu. You could also swap this for a Scene Transition, such as a camera fade.
+    create() {
+        SoundManager.getInstance().init(this);
         this.scene.start('MainMenu');
     }
 }
